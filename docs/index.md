@@ -40,6 +40,21 @@ EDA 的设计流程主要包含了**逻辑综合**和**后端实现**两个部�
 后端实现部分 (b)-(h) 的步骤较多，为追求芯片极致的性能，工程师们往往需要分析各个阶段的结果
 并且必要时进行**手动设计**，例如手动实现布局规划和手动解决设计规则约束（Design Rule Constraint, DRC）违例的问题。
 
+!!! tip "关于验证与签核（Verification & Signoff）在学术流片中的取舍"
+    在课题组实际的学术流片中，核心主线通常是 **逻辑综合（Genus）→ 布局布线并检查工具内部时序报告收敛（Innovus）→ 物理验证（Calibre DRC + LVS，顶层含 Merge 与 Dummy）**；受限于时间与人力，以往不少流片甚至未必完整做过门级后仿或上板 FPGA 验证，更不用说模板中额外集成的各类进阶签核流程（LEC 等价性检查、PrimeTime 独立 STA 与物理 ECO、DCO 标定、PTPX 功耗分析、RedHawk IR Drop 分析等）了。
+
+    模板将这些验证与签核流程完整集成并整理成文档，主要是为了在冲击高频时序、排查网表修改风险或撰写论文需要功耗/IR Drop 数据时提供现成可用的脚本，**大家在日常学术流片中不必将所有可选步骤逐一执行，按项目实际需要选做即可**。
+
+??? info "附：TSMC N22 全流程命令与章节速查表（点击展开）"
+    | 阶段 | 任务说明 | 常用顶层命令（`$ROOT` 下通过 `bsub` 提交） | 对应文档 |
+    |---|---|---|---|
+    | **0. 环境与配置** | 了解集群 `bsub` 规范、修改 `config/user_define.tcl` 与 SDC | — | [EDA 工具与环境](background/eda_tools_environment.md)、[模板总览与参数参考](background/template_config_reference.md) |
+    | **1. 前端与前仿** | 系统集成、RTL 行为仿真（Top 可选硅前 JTAG+GDB） | `make vcs TOP=<tb> SIM_MODE=RTL`<br>`make jtag` / `make jtag_gdb`（Top） | [系统集成](frontend/rtl_design/system_integration.md)、[数字子系统仿真](verification/simulation.md) |
+    | **2. 逻辑综合** | Genus 综合（可选跑 SYN LEC） | `make genus`（可选 `make lec MODE=syn`） | [TSMC N22 逻辑综合](frontend/submodule_synthesis_22nm.md)、[等价性检查 (LEC)](verification/lec.md) |
+    | **3. 后端实现** | Innovus 完成 Floorplan 至 Finish | `make innovus` / `make restore_innovus STAGE=...` | [子系统后端设计](backend/submodule_implementation_22nm.md)、[顶层后端设计](backend/top_io_implementation_22nm.md) |
+    | **4. 物理验证（必做）** | 顶层合并电源线与 SealRing、LVS/DRC/Antenna 与 Dummy | `make merge`（Top）→ `make pv`<br>`make dummy` → `make pv DM=1` | [模块物理验证](backend/lvs_drc_block.md)、[顶层物理验证](backend/lvs_drc_top.md) |
+    | **5. 进阶签核（按需选做）** | PNR LEC、PrimeTime STA & 物理 ECO、后仿与 DCO、PTPX、RedHawk | `make lec MODE=pnr` / `make sta` / `make ptpx` / `make redhawk` | [STA & ECO](verification/sta.md)、[PTPX 功耗](verification/sta_power.md)、[RedHawk IR Drop](verification/redhawk.md) |
+
 ## 模板文件结构
 
 因为学术流片大多是 [MPW](https://en.wikipedia.org/wiki/Multi-project_wafer_service)（多项目晶圆服务），每个流片项目最起码是一个数字子系统，甚至可能由多个层级的数字子系统嵌套而成，而多个流片项目共用一个顶层模块，从而给顶层模块的设计与规划带来了新的挑战。
@@ -49,11 +64,11 @@ EDA 的设计流程主要包含了**逻辑综合**和**后端实现**两个部�
 
 因此，在此整理归纳出**两份不同**的流片模板文件，一份用于**数字子系统**的后端设计，一份用于**顶层模块**的后端设计。
 
-* **数字子系统**的流片模板位于：`/project/common/block_flow_[12|22]nm/`
-* **顶层模块**的流片模板位于：`/project/common/top_flow_[12|22]nm/`
+* **数字子系统**的流片模板位于：`/project/holi/common/block_flow_tsmc_n22/`（GitHub 仓库：`pku-pacific-lab-team/Block_Flow_TSMC_N22`）
+* **顶层模块**的流片模板位于：`/project/holi/common/top_flow_tsmc_n22_wirebond/`（GitHub 仓库：`pku-pacific-lab-team/Top_Flow_Wirebond_TSMC_N22`）
 
 !!! tip "路径约定"
-    本教程中出现的所有**相对路径**均以 `/project/common/block_flow_[12|22]nm/` 或 `/project/common/top_flow_[12|22]nm/` 作为根目录，我们称这个根目录为 `$ROOT`。
+    本教程中出现的所有**相对路径**均以各自复制出来的模板工程根目录作为基准，我们称这个根目录为 `$ROOT`。若从 GitHub 仓库克隆，需从服务器模板目录复制或用编译器生成所需的 `src/sram/*` 文件。
 
 !!! question "关于模板"
     模板文件会持续更新和完善，可以查看 `CHANGELOG` 了解版本间的差异。
@@ -64,7 +79,9 @@ EDA 的设计流程主要包含了**逻辑综合**和**后端实现**两个部�
 
 ## 目录
 
-* [I. EDA 工具与环境背景](background/eda_tools_environment.md)
+* I. EDA 工具与环境背景
+    * [EDA 工具与环境介绍](background/eda_tools_environment.md)
+    * [模板目录总览与全局配置参考](background/template_config_reference.md)
 * II. 前端设计
     * RTL 设计
         * [SRAM IP 使用规范](frontend/rtl_design/sram_ip_spec.md)
@@ -84,12 +101,15 @@ EDA 的设计流程主要包含了**逻辑综合**和**后端实现**两个部�
         * [模块物理验证](backend/lvs_drc_block.md)
         * [顶层物理验证](backend/lvs_drc_top.md)
     * [拼版](backend/final_layout.md)
-* IV. 验证
+* IV. 验证与签核
     * [数字子系统仿真](verification/simulation.md)
+    * [形式等价性检查 (LEC)](verification/lec.md)
+    * [静态时序签核与物理 ECO](verification/sta.md)
+    * [功耗分析 (PTPX)](verification/sta_power.md)
+    * [IR Drop 与 EM 分析 (RedHawk)](verification/redhawk.md)
     * [FPGA 验证](verification/fpga_verification.md)
         * [AXU15EG 上使用 DRAM](verification/fpga_dram_axu15eg.md)
         * [VU19P-SOLO V3 上使用 DRAM](verification/fpga_dram_vu19p.md)
-    * [静态时序分析与功耗分析](verification/sta_power.md)
 * V. 回片测试
     * [PCB 绘制](post_tapeout/pcb.md)
     * [封装](post_tapeout/package.md)
@@ -115,8 +135,7 @@ EDA 的设计流程主要包含了**逻辑综合**和**后端实现**两个部�
 
 ### 当前版本
 
-!!! Bug "当前版本尚未公测"
-    开发中，尚未公测，敬请期待！
+* **2026.11（适配 TSMC N22 Flow `Version 1.2`）**：补充集群 `bsub` 提交规范与模板参数速查页；更新 N22 系统集成、逻辑综合（含 SDC 修改说明与进阶选项）、后端实现与前后仿文档；新增可选的 LEC、PrimeTime STA 与物理 ECO、PTPX 及 RedHawk IR Drop / EM 分析指南。
 
 ### 历史版本
 

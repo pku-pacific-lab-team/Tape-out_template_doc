@@ -68,7 +68,7 @@
 
 #### 1.1.3 EDA 工具
 
-常用的 PCB 设计 EDA 工具主要是 Altimu Designer，嘉立创 EDA。Altimu Designer 在北大软件中心中没有提供，需要从其他途径下载，嘉立创 EDA 可以免费试用。下面教程主要是基于 Altimu Designer，但两者的操作是很类似的。
+常用的 PCB 设计 EDA 工具主要是 Altium Designer，嘉立创 EDA。Altium Designer 在北大软件中心中没有提供，需要从其他途径下载，嘉立创 EDA 可以免费试用。下面教程主要是基于 Altium Designer，但两者的操作是很类似的。
 
 ### 1.2 元件库添加
 
@@ -94,14 +94,14 @@
 
 #### 1.2.2 添加元器件至元件库
 
-如果元件库中没有想要的元件，需要自行添加，常用的方法是通过立创商城添中找到它，点击数据手册，在网页版嘉立创中打开它的封装，导出他的 Schematic 与 Footprint 为 Altimu Designer。
+如果元件库中没有想要的元件，需要自行添加，常用的方法是通过立创商城添中找到它，点击数据手册，在网页版嘉立创中打开它的封装，导出他的 Schematic 与 Footprint 为 Altium Designer。
 
 <figure>
   <img src="../../assets/images/post_tapeout/add_new_element.jpg" width=100%>
   <figcaption>Add new component</figcaption>
 </figure>
 
-对于导出的 Schematic/Footprint，在 Altimu designer 中打开它后在 **Tools-Make Schematic/PCB Library**
+对于导出的 Schematic/Footprint，在 Altium Designer 中打开它后在 **Tools-Make Schematic/PCB Library**
 
 打开对应的 Library，copy 对应的 component，然后在右侧的 **Components** 中选择对应的库，随便找一个元件右键选择 **Edit** 来打开这个库，再将刚刚复制的 component 粘贴进去即可。
 
@@ -202,6 +202,6 @@
 
 **Tools-Via Stitching/Shielding-Add Stitching to Net...**
 
-8. 滴泪：在 TOP/BOTTOM 的 signal layer 以及 Power/Ground plane layer 中都会存在 power/gnd 的铺铜，同一网络在不同 layer 的铺铜层需要用缝合孔进行连接。
+8. 滴泪：在焊盘或过孔与细走线的连接处添加平滑过渡铜皮（滴泪），可增强钻孔和焊接时的机械强度并减少返修脱落风险（添加或修改滴泪后记得重新铺铜一次）。
 
-**Tools-Via Stitching/Shielding-Add Stitching to Net...**
+**Tools-Teardrops...**

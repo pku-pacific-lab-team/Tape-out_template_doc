@@ -1,9 +1,9 @@
 # 顶层 IO 模块的后端流程 (TSMC N22)
 
 !!! tip "TLDR（太长不看）"
-    1. 模板文件路径：`/project/common/top_flow_n22_wirebond/`
-    2. 修改配置文件：`config/user_define.tcl`
-    3. 编写时序约束：`config/constraints_<top_module_name>.sdc`
+    1. 模板文件路径：`/project/holi/common/top_flow_tsmc_n22_wirebond/`
+    2. 修改配置文件：`config/user_define.tcl`、`pnr/scripts/global_param_def.tcl`
+    3. 编写时序约束：`config/constraints_<top_module_name>.sdc`、`config/cts_constraints_<top_module_name>.sdc`
     4. 源文件（或综合网表）顶层添加信号 PAD
     5. 启动逻辑综合：`make genus`
     6. 启动物理实现：`make innovus`
@@ -54,21 +54,21 @@ PRWDWUWHWSWDGE_H_G ext_clk_pad_inst (
 ## 2. Floorplan
 
 在这个阶段，我们需要**额外**规划整个芯片所有输入输出信号和电源连接所在的位置，实例化并摆放对应的 IO PAD。
-对应的脚本为 `/script/floorplan/pad_preplace.tcl`，需要根据实际设计需求进行修改。
+版图宽高与 PAD 间距等几何变量定义在 `pnr/scripts/global_param_def.tcl` 中；摆放对应的脚本为 `pnr/scripts/floorplan/pad_preplace.tcl`（及配套的焊盘摆放脚本 `pnr/scripts/floorplan/bond_pad_preplace.tcl`），需要根据实际设计需求进行修改。
 
 我们有如下几种 I/O PAD 需要摆放：
 
-1. **Corner PAD** PCORNERE_G：位于芯片四个角落的电源 PAD，确保 I/O 成环，**必须放置**。
+1. **Corner PAD** `PCORNERE_G`：位于芯片四个角落的电源 PAD，确保 I/O 成环，**必须放置**。
 2. **电源 PAD**：提供芯片的电源接口。
-    - PVDD1CDE_V_G, PVDD1CDE_H_G：提供 0.8V 的 core 电压。
-    - PVDD1ANAE_V_G, PVDD1ANAE_H_G：提供 0.8V 的 core 电压，和 I/O Ring 的电压分离，可以作为单独测量的电源域。
-    - PVDD2CDE_V_G, PVDD2CDE_H_G：提供 1.8V 的 I/O 电压，**每个数字域必须放置至少一个**。
-    - PVSS3CDE_V_G, PVSS3CDE_H_G：提供芯片的地电压。
-    - PVDD2POC_V_G, PVDD2POC_H_G：功能同 PVDD2CDE ，并提供电压波动保护（Power-On Control），**每个数字域必须放置一个，且只能放一个**。
-    - PRCUT_V_G, PRCUT_H_G：切断电源域之间的连接以实现单独供电，两个 PRCUT 所围成的区域为一个电源域，**可以不放置**。
+    - `PVDD1CDE_V_G`, `PVDD1CDE_H_G`：提供 0.8V 的 core 电压。
+    - `PVDD1ANAE_V_G`, `PVDD1ANAE_H_G`：提供 0.8V 的 core 电压，和 I/O Ring 的电压分离，可以作为单独测量的电源域。
+    - `PVDD2CDE_V_G`, `PVDD2CDE_H_G`：提供 1.8V 的 I/O 电压，**每个数字域必须放置至少一个**。
+    - `PVSS3CDE_V_G`, `PVSS3CDE_H_G`：提供芯片的地电压。
+    - `PVDD2POCE_V_G`, `PVDD2POCE_H_G`：功能同 `PVDD2CDE` ，并提供电压波动保护（Power-On Control），**每个数字域必须放置一个，且只能放一个**。
+    - `PRCUTE_G`（模拟隔离变体为 `PRCUTEA_G`）：切断电源域之间的连接以实现单独供电（无 `_H`/`_V` 后缀，通过 `-ori` 旋转适配四边），两个 `PRCUTE_G` 所围成的区域为一个电源域，**可以不放置**。
 3. **信号 PAD**：连接芯片内部的信号，提供芯片的输入输出接口。
-4. **Wire Bond PAD** PAD52D6GU：**必须放置** 在上述 **所有的电源、信号 PAD** 之上，用于将金属层连接到最顶层，提供 Wire Bond 的焊盘。
-5. **FILLER PAD** PFILLER*_G：用于填充电源 PAD 之间的空白区域，确保 I/O 成环。
+4. **Wire Bond PAD** `PAD52D6GU`：**必须放置** 在上述 **所有的电源、信号 PAD** 之上（由 `bond_pad_preplace.tcl` 摆放），用于将金属层连接到最顶层，提供 Wire Bond 的焊盘。
+5. **FILLER PAD** `PFILLERE*_G`（`PFILLERE20_G`, `PFILLERE10_G`, `PFILLERE5_G`, `PFILLERE1_G`, `PFILLERE05_G`, `PFILLERE0005_G`）：用于填充电源/信号 PAD 之间的空白区域，确保 I/O 成环。
 
 对于不同芯片设计，所需的 I/O PAD 的种类和数量会有所不同，需要根据实际设计需求进行规划和摆放。
 如下是对 PAD 摆放的说明。
@@ -88,11 +88,11 @@ PRWDWUWHWSWDGE_H_G ext_clk_pad_inst (
 最终芯片测试时我们希望能够单独测量各个关键部分的能耗（如 CIM Macro），因此需要单独对其供电，将其他器件的电流排除。实现单独供电有两种方式：
 
 1. 将希望单独供电的电源接到模拟电源 PAD 上（PVDD1ANAE_*_G）
-2. 将 IO Ring 用 PRCUT 切断，使不同的数字电源域物理隔离
+2. 将 IO Ring 用 `PRCUTE_G` 切断，使不同的数字电源域物理隔离
 
 #### 2.1.2 PAD 的种类及数量要求
 
-在物理划分出的每一个电源域上均需要至少有一组 VDD_IO（PVDD2CDE）以给 IO 供电，一个 POC PAD（PVDD2POC）进行电压波动保护。除此之外，还需要若干给芯片内部 Core 区域供电的 VDD，VSS PAD（PVDD1DGZ， PVDD1ANAE，PVSS3CDE 等），考虑到 IR drop 等因素，Core 电源 PAD 通常越多越好。
+在物理划分出的每一个电源域上均需要至少有一组 VDD_IO（`PVDD2CDE`）以给 IO 供电，一个 POC PAD（`PVDD2POCE`）进行电压波动保护。除此之外，还需要若干给芯片内部 Core 区域供电的 VDD，VSS PAD（`PVDD1CDE`，`PVDD1ANAE`，`PVSS3CDE` 等），考虑到 IR drop 等因素，Core 电源 PAD 通常越多越好。
 
 #### 2.1.3 PAD 的间距要求
 
@@ -102,8 +102,8 @@ PRWDWUWHWSWDGE_H_G ext_clk_pad_inst (
 
 顶层的布局布线流程与脚本与模块层级无明显区别，在此仅列出需要额外修改的部分：
 
-1. 在 `pnr/script/powerplan/global_net_connect.tcl` 中需要额外连接 Signal Pad 和 Power Pad 的 VDDPST (VDD_IO), VSSPST (VSS), POC (对应电源域的 POC), VDD (对应电源域的数字 VDD)，AVDD (仅用于模拟 PAD，连接到希望单独测量的 VDD)
-2. 在 `pnr/script/powerplan/power_stripe.tcl` 中需要将 stripe 根据所划分的供电区域分别向上打到 AP 层
+1. 在 `pnr/scripts/powerplan/global_net_connect.tcl` 中需要额外连接 Signal Pad 和 Power Pad 的 VDDPST (VDD_IO), VSSPST (VSS), POC (对应电源域的 POC), VDD (对应电源域的数字 VDD)，AVDD (仅用于模拟 PAD，连接到希望单独测量的 VDD)
+2. 在 `pnr/scripts/powerplan/power_stripe.tcl` 中需要将 stripe 根据所划分的供电区域分别向上打到 AP 层
 
 ## 4. Virtuoso 中的电源连线
 

@@ -3,6 +3,24 @@
 主流 EDA 工具均依赖于 Linux 操作系统。
 如果你不熟悉 Linux 环境或常用工具，请先阅读 [Linux 环境与常用工具](../appendix/linux_environment.md)。
 
+<a id="lsf-bsub"></a>
+## 集群作业提交规范（LSF `bsub`）
+
+课题组共享服务器集群通过 LSF 调度计算资源：
+
+- **登录节点**：仅用于代码编辑、日志查看、Git 操作及提交/查看作业（`bsub`、`bjobs`、`bpeek`、`bkill`），请勿直接在登录节点运行仿真、综合、布局布线或物理验证等任务。
+- **批处理任务（无 GUI）**：在工程根目录 `$ROOT` 下通过 `bsub` 提交并保存日志，例如：
+  ```bash
+  bsub -n 8 -R "rusage[mem=16000]" -o bsub_genus.out -e bsub_genus.err "make genus"
+  bsub -n 8 -R "rusage[mem=16000]" -o bsub_sim.out -e bsub_sim.err "make vcs TOP=soc_tb SIM_MODE=RTL"
+  ```
+- **图形界面交互任务（带 GUI）**：需要打开 Innovus、Verdi、Virtuoso、Calibre RVE、Conformal 或 RedHawk 图形界面时，先用 `-Is -XF` 在计算节点开启交互终端，再执行对应 `make` 命令：
+  ```bash
+  bsub -Is -XF -n 8 -R "rusage[mem=32000]" /bin/csh
+  ```
+
+---
+
 该流片模板主要依赖于以下的 EDA 工具：
 
 ## 1. Cadence Genus 22.1
@@ -68,12 +86,9 @@ Cadence 的官方说明手册和文件：
 我们所说的 VCS，指的是全套“功能验证解决方案”（a full suite of "Functional Verification Solution"）。
 另一个容易混淆的概念是 VCS-MX，它相比 VCS，增加了对 VHDL 的支持，相应地，处理 RTL 的步骤也会比 VCS 多。
 
-!!! Bug "FIXME!!!"
-    **用户手册**位于：
+Synopsys VCS 命令行选项参考说明位于：
 
-    ```
-    /cadtools/synopsys/vcs-mx-2019.06-SP1/docs/vcs_mx.pdf
-    ```
+* **VCS Options Help**: `/EDA/synopsys/vcs/T-2022.06/doc/help_vcs.txt`（或 `/EDA/synopsys/vcs/V-2023.12-SP2/doc/help_vcs.txt`，也可在计算节点终端执行 `vcs -help` 查看）
 
 
 ### 4.1 VCS-MX 流程
@@ -133,12 +148,11 @@ end
 
 Verdi 是一个自动调试平台（automated debug platform），用于观察波形、调试 RTL。
 
-!!! Bug "FIXME!!!"
-    **用户手册**位于：
+Synopsys Verdi 官方手册位于：
 
-    ```
-    /cadtools/synopsys/verdi-2019.06-SP1/docs/verdi_user_guide.pdf
-    ```
+* **Verdi User Guide**: `/EDA/synopsys/verdi/T-2022.06/doc/verdi.pdf`（新版目录为 `/EDA/synopsys/verdi/V-2023.12-SP2/doc/verdi.pdf`）
+* **Verdi Tutorial**: `/EDA/synopsys/verdi/T-2022.06/doc/VerdiTut.pdf`
+* **Verdi Command Reference**: `/EDA/synopsys/verdi/T-2022.06/doc/reference.pdf`
 
 <figure>
   <img src="../../assets/images/background/verdi_tech.png" width=60%>
@@ -166,3 +180,14 @@ Verdi 中有如下的结构可视化和分析工具：
 - nWave：用于波形
 - nSchema：用于原理逻辑图
 - nState：用于有限状态机（FSM）
+
+---
+
+## 6. 其他验证与签核工具
+
+除上述工具外，流片模板还集成了以下物理验证与可选签核工具：
+
+- **Siemens Calibre（`pv/`）**：用于完成流片必做的 LVS、DRC、Antenna、（Top 含 Wirebond 焊盘规则检查、版图 Merge 与 Dummy 自动填充）。详见 [模块物理验证](../backend/lvs_drc_block.md) 与 [顶层物理验证](../backend/lvs_drc_top.md)。
+- **Cadence Conformal（`lec/`）**：形式等价性检查工具，用于比对 RTL 与综合网表（`MODE=syn`）、综合网表与 PNR 网表（`MODE=pnr`）的逻辑等价性。详见 [形式等价性检查](../verification/lec.md)。
+- **Synopsys PrimeTime & PrimeTime PX（`sta/`、`ptpx/`）**：分别用于独立多 Corner 静态时序签核与物理 ECO（`make sta`）、功耗分析（`make ptpx`）。详见 [静态时序签核与物理 ECO](../verification/sta.md) 与 [功耗分析](../verification/sta_power.md)。
+- **Ansys RedHawk（`pwr/`）**：用于供电网络静态/动态 IR Drop 与 EM 分析（`make redhawk` / `make restore_redhawk`）。详见 [IR Drop 与 EM 分析](../verification/redhawk.md)。

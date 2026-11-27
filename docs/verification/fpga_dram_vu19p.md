@@ -1,4 +1,4 @@
-# 4.1.2 使用 VU19P-SOLO V3 上的 DRAM
+# 使用 VU19P-SOLO V3 上的 DRAM
 
 本文记录 **UniVista PD-VU19P-LSI SOLO V3** 的 DDR4 子卡接入流程：
 
@@ -143,7 +143,7 @@ MIG 自己内部还会用参考时钟生成 `ui_clk` 和 PHY 时钟，所以本�
 
 `PLL_GCLK_x` 实际是板载 Si5345 的可配置全局时钟输出，不需要外购时钟模块。
 
-![DDR 子卡参考时钟结构](../../assets/images/appendix/UG-V5.10/fig-6-1-3-ref-clock-structure.png)
+![DDR 子卡参考时钟结构](../assets/images/appendix/UG-V5.10/fig-6-1-3-ref-clock-structure.png)
 
 ### A4. 用 Vivado GUI 定制 DDR4 MIG
 
@@ -178,7 +178,7 @@ MIG 预置列表主要是 Micron 部件，没有本例的 SK hynix 颗粒，因�
 | Cas Latency / CWL | **17 / 12** | DDR4-2400 标准时序 |
 | Memory Address Map | **ROW COLUMN BANK** | 使用 MIG 默认映射 |
 
-![MIG Basic 页配置](../../assets/images/appendix/ddr4-mig-basic-setting.png)
+![MIG Basic 页配置](../assets/images/appendix/ddr4-mig-basic-setting.png)
 
 #### A4.3 AXI Options 页
 
@@ -191,11 +191,11 @@ MIG 预置列表主要是 Micron 部件，没有本例的 SK hynix 颗粒，因�
 | **AXI Narrow Burst** | **开启** | SoC 的单拍小位宽访问需要 narrow transaction |
 | Arbitration Scheme | RD PRI REG | 使用 MIG 默认读/写调度策略 |
 
-![MIG AXI Options 页配置](../../assets/images/appendix/ddr4-mig-axi-setting.png)
+![MIG AXI Options 页配置](../assets/images/appendix/ddr4-mig-axi-setting.png)
 
 最后点击 **OK → Generate Output Products**。本阶段不需要在 MIG GUI 中分配引脚，也不需要单独启动一次 IP synthesis。
 
-![MIG I/O Planning and Design Checklist 页面](../../assets/images/appendix/ddr4-mig-io-planning-setting.png)
+![MIG I/O Planning and Design Checklist 页面](../assets/images/appendix/ddr4-mig-io-planning-setting.png)
 
 *该页面只是流程说明，不是本例分配 DDR4 引脚的入口；引脚约束在 Phase B 的顶层 XDC 中完成。*
 
@@ -311,7 +311,7 @@ write_bitstream -force -bin_file <design>.bit
 - `MicroBlaze status = PASS`；
 - `No errors detected during calibration`。
 
-![Vivado Hardware Manager 中 MIG 校准通过](../../assets/images/appendix/ddr4-mig-status.png)
+![Vivado Hardware Manager 中 MIG 校准通过](../assets/images/appendix/ddr4-mig-status.png)
 
 `DQS gate status: RUNNING` 是运行状态，不是错误。`CAL PASS` 说明物理链路、参考时钟、引脚分配和 MIG 校准已通过，但还不是 SoC 读写验证。
 

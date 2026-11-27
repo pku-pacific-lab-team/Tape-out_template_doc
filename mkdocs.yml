@@ -91,7 +91,9 @@ extra_javascript:
 
 nav:
   - Welcome to Tape-out Docs!: index.md
-  - I. EDA Tools & Environment: background/eda_tools_environment.md
+  - I. EDA Tools & Environment:
+    - 1. EDA Tools & Cluster (LSF): background/eda_tools_environment.md
+    - 2. Template Overview & Config Reference: background/template_config_reference.md
   - II. Frontend:
     - 1. RTL Design:
       - 1.1 SRAM IP Specification: frontend/rtl_design/sram_ip_spec.md
@@ -111,13 +113,16 @@ nav:
       - 3.1 Block-Level Verification: backend/lvs_drc_block.md
       - 3.2 Top-Level Verification: backend/lvs_drc_top.md
     - 4. Tape-out: backend/final_layout.md
-  - IV. Verification:
+  - IV. Verification & Signoff:
     - 1. Subsystem Simulation: verification/simulation.md
-    - 2. FPGA Verification:
-      - 4.1 FPGA Verification: verification/fpga_verification.md
-      - 4.1.1 Using DRAM on AXU15EG: verification/fpga_dram_axu15eg.md
-      - 4.1.2 Using DRAM on VU19P-SOLO V3: verification/fpga_dram_vu19p.md
-    - 3. STA & Power: verification/sta_power.md
+    - 2. Equivalence Checking (LEC): verification/lec.md
+    - 3. Signoff STA & ECO: verification/sta.md
+    - 4. Power Analysis (PTPX): verification/sta_power.md
+    - 5. IR Drop & EM (RedHawk): verification/redhawk.md
+    - 6. FPGA Verification:
+      - 6.1 FPGA Verification: verification/fpga_verification.md
+      - 6.2 Using DRAM on AXU15EG: verification/fpga_dram_axu15eg.md
+      - 6.3 Using DRAM on VU19P-SOLO V3: verification/fpga_dram_vu19p.md
   - V. Post-tapeout:
     - 1. PCB: post_tapeout/pcb.md
     - 2. Packaging: post_tapeout/package.md
@@ -128,7 +133,7 @@ nav:
     - 1. C Compiling: appendix/c_compiling.md
     - 2. WSL: appendix/wsl.md
     - 3. PDK Setup: appendix/pdk_setup.md
-    - 5. Linux Environment & Common Tools: appendix/linux_environment.md
+    - 4. Linux Environment & Common Tools: appendix/linux_environment.md
   - VII. Legacy:
     - 1. Behavioral Simulation (Deprecated): legacy/behavioral_simulation.md
     - 2. Gate-Level Simulation (Deprecated): legacy/gate_level_simulation.md

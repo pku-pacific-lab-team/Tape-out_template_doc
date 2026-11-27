@@ -1,11 +1,11 @@
 # 模块级 LVS/DRC/Antenna 物理验证
 
 !!! tip "TLDR（太长不看）"
-    1. 验证脚本：`pv/Makefile`。
-    2. 查看 LVS 验证结果：`make lvs` 后查看 `pv/reports/lvs.summary`。
-    3. 查看 DRC 验证结果：`make drc` 后查看 `pv/reports/drc.summary`。
-    4. 查看天线验证结果：`make ant` 后查看 `pv/reports/antenna.summary`。
-    5. 一键运行所有验证：`make all`。
+    1. 验证脚本：`$ROOT/Makefile` 与 `$ROOT/pv/Makefile`。
+    2. 查看 LVS 验证结果：在 `$ROOT` 下运行 `make lvs` 后查看 `pv/reports/lvs.summary`。
+    3. 查看 DRC 验证结果：在 `$ROOT` 下运行 `make drc` 后查看 `pv/reports/drc.summary`。
+    4. 查看天线验证结果：在 `$ROOT` 下运行 `make ant` 后查看 `pv/reports/antenna.summary`。
+    5. 一键批处理运行全部三项验证：在 `$ROOT` 下运行 `make pv`（交互式打开 Calibre RVE 定位违例可为单项加 `GUI=1`）。
 
 ## 1. 模板文件
 
@@ -52,8 +52,9 @@ $ROOT
 │       ├── <top_module_name>.lef                 # Top module physical layout
 │       ├── <top_module_name>_flat_postpnr.v.gz   # Flattened netlist w/ P/G pins
 │       ├── <top_module_name>_hier_postpnr.v.gz   # Hierarchical netlist w/o P/G pins for post-implementation simulation
-│       ├── <top_module_name>_tt_0p88v_25c.lib    # Top module timing library
-│       └── <top_module_name>_tt_0p88v_25c.sdf.gz # Top module standard delay format
+│       ├── <top_module_name>_tt_0p80v_25c.lib    # Top module timing library (25C)
+│       ├── <top_module_name>_tt_0p80v_85c.lib    # Top module timing library (85C)
+│       └── <top_module_name>_tt_0p80v_25c.sdf.gz # Top module standard delay format
 └── ...
 ```
 
@@ -61,7 +62,7 @@ $ROOT
 
 ### 2.1 LVS
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令：
 
 ```
 make lvs
@@ -79,7 +80,7 @@ LVS 会在 `pv/reports/lvs.summary` 生成 LVS 报告文件。
 
 ### 2.2 DRC
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令：
 
 ```
 make drc
@@ -106,7 +107,7 @@ DRC 会在 `pv/reports/drc.summary` 生成 DRC 报告文件。
 
 ### 2.3 天线效应
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令：
 
 ```
 make ant
@@ -127,17 +128,17 @@ make ant
 
 ### 2.4 一键运行所有验证
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令（等价于在 `$ROOT/pv` 下执行 `make all`）：
 
 ```
-make all
+make pv
 ```
 
 ## 3. 使用 GUI 进行 LVS/DRC/Antenna 物理验证
 
 ### 3.1 LVS
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下（计算节点交互式 GUI 会话中）运行以下命令：
 
 ```
 make lvs GUI=1
@@ -161,7 +162,7 @@ make lvs GUI=1
 
 ### 3.2 DRC
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令：
 
 ```
 make drc GUI=1
@@ -196,7 +197,7 @@ make drc GUI=1
 
 ### 3.3 天线效应
 
-在 `$ROOT/pv` 路径下运行以下命令：
+在 `$ROOT` 路径下运行以下命令：
 
 ```
 make ant GUI=1
@@ -301,9 +302,9 @@ make virtuoso
 </figure>
 
 ??? bug "菜单栏中没有 `Calibre` 选项"
-    如果使用文档提供的模板文件，原则上应该不会出现这个情况。这是因为在启动 Virtuoso 的时候缺少一个初始化文件。
-    可以将 `/project/common/[block|top]_flow_tsmc_n[12|22]/pv/workspace/.cdsinit` 复制到自己项目下的 `pv/workspace/` 路径下面。
-    或者也可以将上述 `.cdsinit` 复制到 `/home/<your_name>` 目录下，这样在任何位置打开 Virtuoso 都可以使用 Calibre 工具了 :)
+    如果使用文档提供的模板文件，原则上不会出现这个情况。这是因为在启动 Virtuoso 的时候缺少初始化文件。
+    可以将 `/project/holi/common/block_flow_tsmc_n22/pv/workspace/.cdsinit` 复制到自己项目下的 `pv/workspace/` 路径下面。
+    或者也可以将上述 `.cdsinit` 复制到 `~/` 家目录下，这样在任何位置打开 Virtuoso 都可以使用 Calibre 工具了 :)
 
 随后，按照如下操作步骤导入 LVS Rules，文件位于 `/PDK/TSMC_22NM/PDK/1P9M_6X1Z1U_iPDK_CRN22ULL_shrink_T-N22-CR-SP-004-W1_v1.3_1p1a_20211230/Calibre/lvs/calibre.lvs` 路径。
 
@@ -403,9 +404,11 @@ make virtuoso
 !!! Warning "注意"
     需要保证 `Extraction Results`, `Comparison Results`，以及 `ERC Results` 都没有报错。
 
-### 5.5 常见的 LVS 报错
+### 5.5 常见的 LVS 报错与排查方向
 
-!!! Bug "Under development!"
+* **电源或地网络开路（Open / Split Net，如 `VDD_CPU:1`、`VDD_CPU:2`）**：检查 `pnr/scripts/powerplan/power_stripe.tcl` 与 `power_route.tcl` 中是否有标准单元行（M1 Rail）或某个 SRAM/Macro 的电源引脚未打上通孔（顶层还需检查 Virtuoso 手绘的 `pwr_link.gds.gz` 是否漏连了某个电源 Pad）。
+* **电源网络名缺失**：确认 `config/user_define.tcl` 的 `init_pwr_net` 与 `init_gnd_net` 包含了设计中全部电源/地名称。
+* **SRAM 或 Macro 内部器件不匹配**：确认 `src/sram/<name>/<name>.cdl` 与 `src/macro/<name>/<name>.cdl.gz` 已准备齐全，且导出 CDL 时无缺失子电路告警。
 
 ## 6. DRC 物理验证
 

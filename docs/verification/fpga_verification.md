@@ -179,7 +179,7 @@ Vivado 会根据综合结果识别出设计中的输入时钟信号：
 
 如果 FPGA 验证流程涉及 DDR4 / DRAM，请按目标板选择对应流程，不要直接套用其他板卡的引脚、时钟或 MIG 配置：
 
-- [4.1.1 使用 AXU15EG 上的 DRAM](fpga_dram_axu15eg.md)
-- [4.1.2 使用 VU19P-SOLO V3 上的 DRAM](fpga_dram_vu19p.md)
+- [使用 AXU15EG 上的 DRAM](fpga_dram_axu15eg.md)
+- [使用 VU19P-SOLO V3 上的 DRAM](fpga_dram_vu19p.md)
 
 后续新增 FPGA 目标板的使用流程，也应在 FPGA Verification 章节下增加对应子章节。

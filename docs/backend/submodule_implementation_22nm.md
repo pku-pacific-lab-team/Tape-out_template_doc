@@ -1,19 +1,19 @@
 # 数字子系统的物理设计（TSMC N22）
 
 !!! tip "TLDR（太长不看）"
-    1. 模板文件路径：`/project/common/block_flow_22nm/`
-    2. 修改配置文件：`config/user_define.tcl`
+    1. 模板文件路径：`/project/holi/common/block_flow_tsmc_n22/`
+    2. 修改全局与几何配置：`config/user_define.tcl`、`pnr/scripts/global_param_def.tcl`
     3. 编写时序约束：`config/constraints_<top_module_name>.sdc`
-    4. 启动物理实现：`make innovus`
-    5. 修改并运行脚本：`pnr/scripts/innovus_implementation.tcl`
-    6. 查看结果文件夹：`pnr/<top_module_name>`
+    4. 启动物理实现：`make innovus`（若综合启用了 `ispatial`，运行 `make innovus_ispatial`）
+    5. 修改并逐段运行脚本：`pnr/scripts/innovus_implementation.tcl`
+    6. 查看结果文件夹：`pnr/<top_module_name>/`
 
 ## 1. 模板文件
 
-我们使用开源 RISC-V CPU CVA6 作为物理实现模板示例，其文件夹路径为：
+我们使用开源 RISC-V CPU CVA6 子系统作为物理实现模板示例，其文件夹路径为：
 
 ```
-/project/common/block_flow_22nm/
+/project/holi/common/block_flow_tsmc_n22/
 ```
 
 其文件夹结构为：
@@ -24,39 +24,35 @@ $ROOT
 │   ├── macro                                    # Manually drawn layout or smaller submodules
 │   │   ├── <macro_name_1>
 │   │   │   ├── <macro_name_1>.lef               # Macro physical abstract
-│   │   │   ├── <macro_name_1>.cdl               # Macro netlist
-│   │   │   ├── <macro_name_1>.gds               # Macro layout
-│   │   │   └── <macro_name_1>_tt_0p80v_25c.lib  # Macro timing library
+│   │   │   ├── <macro_name_1>.cdl.gz            # Macro netlist
+│   │   │   ├── <macro_name_1>.gds[.gz]          # Macro layout (.gds/.gds2/.gds.gz/.gds2.gz)
+│   │   │   ├── <macro_name_1>_tt_0p80v_25c.lib  # Macro timing library (25C)
+│   │   │   └── <macro_name_1>_tt_0p80v_85c.lib  # Macro timing library (85C)
 │   │   └── <macro_name_2>
 │   │       └── ...
 │   ├── sram                                     # Compiler Generated SRAM
-│   │   ├── sram128x46
-│   │   │   ├── sram128x46.lef                   # SRAM physical abstract
-│   │   │   ├── sram128x46.cdl                   # SRAM netlist
-│   │   │   ├── sram128x46.gds2                  # SRAM layout
+│   │   ├── sram_be_128x46
+│   │   │   ├── sram_be_128x46.lef               # SRAM physical abstract
+│   │   │   ├── sram_be_128x46.cdl               # SRAM netlist
+│   │   │   ├── sram_be_128x46.gds2              # SRAM layout
 │   │   │   └── ...
-│   │   ├── sram128x128
+│   │   ├── sram_be_128x128
 │   │   │   └── ...
 │   │   └── ...                                  # other sram instances
 │   └── ...                                      # other source files
 ├── pnr
 │   ├── scripts
 │   │   ├── floorplan                            # floorplan stage script
-│   │   │   └── ...
 │   │   ├── powerplan                            # powerplan stage script
-│   │   │   └── ...
 │   │   ├── placement                            # placement stage script
-│   │   │   └── ...
 │   │   ├── clock_tree                           # CTS stage script
-│   │   │   └── ...
 │   │   ├── routing                              # routing stage script
-│   │   │   └── ...
 │   │   ├── finish                               # finish stage script
-│   │   │   └── ...
 │   │   ├── utils                                # common utility script
-│   │   │   └── ...
+│   │   ├── global_param_def.tcl                 # layout geometry & supply voltage definitions
 │   │   ├── innovus_implementation.tcl           # main implementation script
 │   │   ├── init_pnr.tcl                         # init implementation script
+│   │   ├── init_pnr_ispatial.tcl                # init script for Genus iSpatial handoff
 │   │   └── pnr_mmmc.tcl                         # define MMMC constraints
 │   └── Makefile
 ├── config
@@ -72,14 +68,14 @@ $ROOT
 
 ### 1.1 修改配置文件
 
-根据注释修改 `config/user_define.tcl` 中的物理设计参数。你需要定义的参数如下：
+根据注释修改 `config/user_define.tcl` 中的物理设计参数（完整参数说明见 [模板目录总览与全局配置参考](../background/template_config_reference.md)）。你需要定义的参数如下：
 
-- `v_th`：选择标准单元库的阈值电压。
-- `proj(analysis_view,[setup|hold|power])`：选择时序分析的 PVT，学术片考虑 `tt` 的两个选项即可。
+- `stdcell_option`、`v_th` 与 `v_th_list`：选择标准单元库架构（`7t30` | `7t40`）与阈值电压配置，需与逻辑综合阶段保持一致。
+- `proj(analysis_view,[setup|hold|power])`：选择时序分析的 PVT，学术片考虑 `tt` 的两个选项即可（`power` 仅填单个 View）。
 - `top_module`：顶层模块的名称。
 - `clock_period`：时钟周期，单位 ns。
-- `sram_insts`：SRAM 实例的名称，请在 `src/sram` 文件夹中使用 `sram_compiler` 生成对应名称的 sram 实例。
-- `macro_insts`：宏单元的名称，请将对应文件（`.v`，`.lib`，`.lef`）放在 `src/macro/<name>` 文件夹中，分别命名为 `<name>.v` `<name>_[ss|tt|ff]_*v_*c.lib` `<name>.lef`。
+- `sram_insts`：SRAM 实例的名称，请在 `src/sram` 文件夹中使用 `rf_sp_compiler` 生成对应名称的 SRAM（无 SRAM 时保留空列表 `[list ]`）。
+- `macro_insts`：Macro 的名称，请将对应文件（`.v`，`.lib`，`.lef`）放在 `src/macro/<name>` 文件夹中，分别命名为 `<name>.v` `<name>_[ss|tt|ff]_*v_*c.lib` `<name>.lef`。
 - `metal_option`：金属结构选择，目前只支持 `1p9m_6x1z1u`。
 - `metal_direction`：M2 金属绕线方向，推荐 `horizontal`。
 - `init_pwr_net`：电源端口名称。
@@ -87,6 +83,8 @@ $ROOT
 - `topRoutingLayer`：顶层布线层。
 - `bottomRoutingLayer`：底层布线层，除非布线资源紧张，否则一般使用 `M2`。
 - `ilm_block`：使用 interface logic model 的子模块名称。
+
+此外，版图几何尺寸（如 `die_sizex` / `die_sizey`、边距、Stripe 区域）与各电源网标称电压定义在 `pnr/scripts/global_param_def.tcl` 中，请根据实际模块尺寸与电源规划进行修改。
 
 ### 1.2 编写时序约束
 
@@ -97,15 +95,19 @@ $ROOT
 
 ### 1.3 启动 Innovus
 
-在 `$ROOT` 路径下，运行如下命令启动 Innovus。
+在 `$ROOT` 路径下，运行如下命令启动 Innovus：
 
 ```shell
+# 常规综合网表启动
 make innovus
+
+# 若 Genus 综合阶段设置了 syn_physical_mode = ispatial，改用以下命令启动
+make innovus_ispatial
 ```
 
 该命令会将路径切换到 `pnr/logs` 文件夹，并在此目录下启动 Innovus。
-默认读取的网表路径为 `syn/<top_module_name>/<top_module_name>_postsyn.v.gz`。
-如果成功运行，会弹出 Innovus GUI 界面，并且终端处于 Innvous 命令行模式，如下图所示。
+默认读取的网表路径为 `syn/<top_module_name>/<top_module_name>_postsyn.v.gz`（`ispatial` 模式下读取 Genus 导出的物理数据库）。
+如果成功运行，会弹出 Innovus GUI 界面，并且终端处于 Innovus 命令行模式，如下图所示。
 
 <figure>
   <img src="../../assets/images/shared/innovus_startup.png" width=80%>
@@ -121,17 +123,19 @@ make innovus
 
 ### 1.5 结果文件
 
-物理实现完成后，会在 `pnr` 文件夹下生成 `<top_module_name>` 文件夹，其中包含了 Innovus 的结果文件，包括如下几个文件：
+物理实现完成后，会在 `pnr` 文件夹下生成 `<top_module_name>` 文件夹，其中包含 Innovus 的结果文件：
 
-- `<top_module_name>_flat_postpnr.v.gz`：物理实现后带有电源的 flatten 网表，用于 **LVS 检查**。
-- `<top_module_name>_hier_postpnr.v.gz`：物理实现后没有电源的层次化网表，用于**后仿**。
-- `<top_module_name>_tt0p8v25c.lib`：物理实现后的时序信息库，用于**顶层模块集成**。
-- `<top_module_name>_tt0p8v25c.sdf.gz`：物理实现后的标准延迟表，用于**后仿**。
-- `<top_module_name>.lef`：物理实现后的版图信息，用于**顶层模块集成**。
-- `<top_module_name>.cdl.gz`；物理实现后的电路描述文件，用于 **LVS 检查**。
+- `<top_module_name>_flat_postpnr.v.gz`：物理实现后带有电源的 Flatten 网表，用于 **LVS 检查**。
+- `<top_module_name>_hier_postpnr.v.gz`：物理实现后没有电源的层次化网表，用于**后仿**、**LEC** 与 **PTPX**。
+- `<top_module_name>_tt_0p80v_25c.lib` 与 `<top_module_name>_tt_0p80v_85c.lib`：物理实现后的时序信息库，用于**顶层模块集成**。
+- `<top_module_name>_tt_0p80v_25c.sdf.gz`：物理实现后的标准延迟表，用于**后仿**与 **PTPX**。
+- `<top_module_name>.spef.gz` 与 `<top_module_name>.def.gz`：寄生 RC 参数文件与物理版图交换文件。
+- `<top_module_name>.lef` 与 `ilm/`：物理实现后的版图抽象信息与 ILM，用于**顶层模块集成**。
+- `<top_module_name>.cdl.gz`：物理实现后的电路描述文件，用于 **LVS 检查**。
 - `<top_module_name>.gds.gz`：物理实现后的**版图文件**。
+- `lec/run_lec.do`：PNR 阶段等价性检查脚本（供 `make lec MODE=pnr` 使用）。
 
-另外，每个阶段还会生成对应的**时序报告**，位于 `pnr/<top_module_name>/reports` 文件夹中。
+另外，每个阶段还会生成对应的**时序与功耗报告**，位于 `pnr/<top_module_name>/reports` 文件夹中。
 
 ### 1.6 恢复设计
 
@@ -143,7 +147,7 @@ make innovus
 make restore_innovus STAGE=<stage_name>
 ```
 
-其中 `<stage_name>` 为需要恢复的阶段名称，一共有 6 种选择：`Floorplan, Powerplan, Place, CTS, Route, Finish`，注意**大小写**。
+其中 `<stage_name>` 为需要恢复的阶段名称，共有 7 种选择：`Floorplan, Powerplan, Place, CTS, Route, RouteECO, Finish`。
 
 ## 2. 物理设计流程
 
@@ -962,6 +966,30 @@ verify_drc
 !!! question "标准单元的移动距离"
     在移动标准单元时，**至少**需要移动**2 格**，留下**足够的空间**为后续填充标准单元之间的间隙。
 
+#### 2.5.3 可选：调用 Calibre DRC 预检与违例回标（`pnr/scripts/routing/calibre_drc.tcl`）
+
+Innovus 内置的 `verify_drc` 主要检查 LEF 抽象层面的布线规则，部分代工厂细粒度 DRC 规则只有 Calibre 才能检出。在 `drc_fix.tcl` 修完 Innovus 内置 DRC 后、进入 Block Finishing 前，可以在 Innovus 终端取消注释或直接执行：
+
+```tcl
+source ../scripts/routing/calibre_drc.tcl
+```
+
+该脚本会自动完成以下操作：
+
+1. 临时合并标准单元与 SRAM/Macro 版图并后台调用 Calibre 检查 `calibre_block.drc` 规则，汇总报告保存在 `pnr/<top_module_name>/reports/postRoute/calibre_drc.summary`。
+2. 自动过滤子模块阶段无需处理的豁免项（如 `OD.S.14`、`DM*.R.1`、天线告警等），在终端打印剩余真实 DRC 规则及数量。
+3. 若存在非豁免 DRC 违例，自动调用接口将违例坐标转换回标为 Innovus 版图上的 **Violation Markers**。你可以直接在 Innovus 菜单栏打开 `Tools -> Violation Browser`（快捷键 `Shift + X`）高亮定位每一处 Calibre DRC 违例，移动单元或局部重绕线后再次运行 `source ../scripts/routing/calibre_drc.tcl` 复核（旧的 Calibre 标记会自动清理刷新）。
+
+#### 2.5.4 可选：PrimeTime 物理 ECO 修复（`pnr/scripts/routing/sta_eco.tcl`）
+
+执行 `saveDesign ../${top_module}/backup/${top_module}_postRoute.enc` 保存布线存档后，如果使用独立 PrimeTime STA（`make sta STAGE=Route`）发现仍有少量残余 Setup/Hold 违例并生成了 ECO 脚本，无需重跑整套布局布线，直接在当前 Innovus 会话（或通过 `make restore_innovus STAGE=Route` 恢复后的会话）中执行：
+
+```tcl
+source ../scripts/routing/sta_eco.tcl
+```
+
+该脚本会读取 `sta/work/<eco_view>/eco_changes.aprtcl` 中的单元替换（`size_cell`）与插 Buffer（`insert_buffer`）指令，自动运行 `ecoPlace` 与 `ecoRoute` 完成增量合法化和局部绕线，并将修复后的数据库保存为 `pnr/<top_module_name>/backup/<top_module_name>_postRouteECO.enc`（后续可通过 `make restore_innovus STAGE=RouteECO` 恢复）。确认 `verify_drc` 与 `make sta STAGE=RouteECO` 收敛后，继续向下执行 2.6 节 Block Finishing 即可。完整配合流程详见 [静态时序签核与物理 ECO](../verification/sta.md)。
+
 ### 2.6 Block Finishing
 
 在完成布局布线并且满足时序和 DRC 约束之后，需要进行版图填充、添加电源端口、导出文件等收尾操作。
@@ -1023,13 +1051,45 @@ for { set i 0 } { $i < 20 } {incr i} {
 该脚本会在 `pnr/<top_module_name>` 文件夹下生成 Innovus 的结果文件，包括如下几个文件：
 
 - `<top_module_name>_flat_postpnr.v.gz`：物理实现后带有电源（VDD, VSS 等）的 Flatten 网表，用于 **LVS 检查**。
-- `<top_module_name>_hier_postpnr.v.gz`：物理实现后没有电源的层次化网表，用于**后仿**。
-- `<top_module_name>_tt0p8v25c.lib`：物理实现后的时序信息库，用于**顶层模块集成**。
-- `<top_module_name>_tt0p8v25c.sdf.gz`：物理实现后的标准延迟表，用于**后仿**。
+- `<top_module_name>_hier_postpnr.v.gz`：物理实现后没有电源的层次化网表，用于**后仿**、**LEC** 与 **PTPX**。
+- `<top_module_name>_tt_0p80v_25c.lib` 与 `<top_module_name>_tt_0p80v_85c.lib`：物理实现后的时序信息库，用于**顶层模块集成**。
+- `<top_module_name>_tt_0p80v_25c.sdf.gz`：物理实现后的标准延迟表，用于**后仿**与 **PTPX**。
+- `<top_module_name>.spef.gz` 与 `<top_module_name>.def.gz`：寄生 RC 参数文件与物理版图交换文件。
 - `<top_module_name>.lef`：物理实现后的版图信息，用于**顶层模块集成**。
 - `ilm/`：interface logic model，用于顶层模块集成时**提供子模块接口的时序信息**。
 - `<top_module_name>.gds.gz`：物理实现后的**版图文件**。
 - `<top_module_name>.cdl.gz`：物理实现后的**CDL（Circuit Description Language）网表文件**，用于 LVS 检查。
+- `lec/run_lec.do`：PNR 阶段等价性检查脚本（供 `make lec MODE=pnr` 使用）。
+
+## 3. 进阶物理实现流程
+
+<a id="ispatial-handoff"></a>
+### 3.1 物理综合（`simple_ple` / `ispatial`）的版图导出与后端衔接
+
+如果在 [逻辑综合 — 3.2 节](../frontend/submodule_synthesis_22nm.md) 中准备采用物理综合优化大型或含多 Macro 的模块，前后端按以下步骤配合：
+
+1. **在 Innovus 中导出物理规划 DEF（`export_powerplan_def.tcl`）**：
+   先基于一版常规综合网表启动 `make innovus`，按 `pnr/scripts/innovus_implementation.tcl` 顺序跑完 **Floorplan**、**Powerplan** 以及 Placement 开头的两步（`physical_cell_insert.tcl` 与 `general_constraints.tcl`），在执行 `stdcell_place.tcl` **之前**运行：
+   ```tcl
+   source ../scripts/powerplan/export_powerplan_def.tcl
+   ```
+   脚本会调用 `defOut -floorplan -noStdCells` 生成 `pnr/<top_module_name>/<top_module_name>_postPowerplan.def.gz`，其中完整记录了芯片边框、Macro 固定坐标、端口引脚、电源环/电源条带/M1 电源轨、布局阻挡区及 Endcap/WellTap 物理单元。
+2. **重跑物理综合并重新进入 Innovus**：
+   在 `config/user_define.tcl` 中将 `syn_physical_mode` 设为 `simple_ple` 或 `ispatial` 并运行 `make genus`：
+   - **`simple_ple` 模式**：Genus 仍输出普通门级网表 `_postsyn.v.gz`，后端照常运行 `make innovus` 从头执行 `innovus_implementation.tcl`（或恢复此前保存的 `_postPowerplan.enc` 替换网表）。
+   - **`ispatial` 模式**：在 `$ROOT` 下改用专用入口启动：
+     ```bash
+     make innovus_ispatial
+     ```
+     `pnr/scripts/init_pnr_ispatial.tcl` 会自动加载 Genus 导出的带标准单元预布局位置的数据库（`syn/<top_module_name>/ispatial/<top_module_name>`），并自动读入上一步导出的 `_postPowerplan.def.gz` 与 `global_net_connect.tcl`。因此打开 GUI 后，版图中的 Floorplan、Macro、Pin、Powerplan 及物理单元均已就位，你在 `innovus_implementation.tcl` 中**无需重复执行 Floorplan、Powerplan 和 `physical_cell_insert.tcl`**，直接从 `general_constraints.tcl` → `stdcell_place.tcl` → `cts.tcl` → `route.tcl` → `finish` 往下运行即可。
+
+### 3.2 信号完整性（SI）、低功耗与多比特触发器（MBFF）选项
+
+在 `config/user_define.tcl` 中开启以下选项时，Innovus 各阶段脚本会自动联动：
+
+- **耦合串扰分析（`set proj(si,enable) true`）**：布线后优化（`route.tcl`）与报告提取会自动启用 SI 延迟耦合分析，优化受害网络（Victim Net）上的串扰毛刺与延迟增量。
+- **低功耗优化（`set proj(power,enable) true`）**：Placement、CTS 与 Post-Route 优化阶段会根据 `proj(power,effort)` 与 `proj(power,leakage_ratio)` 协同优化动态功耗与多阈值（`v_th_list`）漏电回收；若同时设 `set proj(power,activity_driven) true`，`init_pnr.tcl` 会自动读入 `make saif` 生成的 `sim/build/<top_module_name>_tb/RTL/activity.saif.gz`。
+- **多比特触发器（`set use_mbff true`）**：在 `7t40` + `svt` 下启用 MBFF 时，`mbff_innovus_opt` 控制布局阶段的调整权限（默认 `splitOnly` 仅允许将物理跨度过大的多比特触发器拆回单比特以保障绕线与时序；设为 `true` 则同时允许根据物理位置进一步合并或拆分），并在 `pnr/<top_module_name>/reports/postPlace/` 下输出 `multibit_statistics.rpt` 与映射表。
 
 !!! success ""
     特别感谢 Zhantong Zhu 对本页内容的贡献和校对！
